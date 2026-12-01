@@ -439,7 +439,7 @@
 </style>
 </head>
 <body>
-<nav class="hubbar"><a href="index.html" aria-label="Back to Crew Hub">&#8249; Home</a><span class="hubname">International Trip Coordination</span><span class="hubver">hub 1.8.1</span></nav>
+<nav class="hubbar"><a href="index.html" aria-label="Back to Crew Hub">&#8249; Home</a><span class="hubname">International Trip Coordination</span><span class="hubver">hub 1.8.2</span></nav>
 <div class="wrap">
 
   <header class="top">
@@ -543,6 +543,10 @@
     <div class="toggle-row">
       <input type="checkbox" id="askParking" checked>
       <label for="askParking">Ask them to confirm parking availability</label>
+    </div>
+    <div class="toggle-row">
+      <input type="checkbox" id="askPreCall" checked>
+      <label for="askPreCall">Request a phone call 72&ndash;24 hours before the trip to confirm details</label>
     </div>
   </div>
 
@@ -1066,6 +1070,7 @@ function addStop(){
       <label><input type="checkbox" class="chk-lav"> Lav service</label>
       <label><input type="checkbox" class="chk-catering"> Catering</label>
       <label><input type="checkbox" class="chk-gpu"> GPU</label>
+      <label><input type="checkbox" class="chk-fuelrel"> Fuel release</label>
     </div>
     <div class="field other-note">
       <label>Other / notes for this stop</label>
@@ -1169,6 +1174,7 @@ function generate(){
     if(stop.querySelector('.chk-lav').checked) bits.push('Lav service');
     if(stop.querySelector('.chk-catering').checked) bits.push('Catering');
     if(stop.querySelector('.chk-gpu').checked) bits.push('GPU');
+    if(stop.querySelector('.chk-fuelrel').checked) bits.push('Please provide a fuel release');
     const other = stop.querySelector('.stop-other').value.trim();
     if(other) bits.push(other);
     bits.forEach(b => lines.push(`${icao}: ${b}`));
@@ -1196,6 +1202,11 @@ function generate(){
 
   if(document.getElementById('askParking').checked){
     lines.push('Please confirm parking availability.');
+    lines.push('');
+  }
+
+  if(document.getElementById('askPreCall').checked){
+    lines.push('Please schedule a phone call with the crew 72 to 24 hours before departure to confirm all trip details.');
     lines.push('');
   }
 
@@ -1258,6 +1269,7 @@ function clearAll(){
   document.getElementById('fuelReserve').value = '4,000 lbs';
   document.getElementById('noplan').value = '';
   document.getElementById('askParking').checked = true;
+  document.getElementById('askPreCall').checked = true;
   document.getElementById('atlanticCrossing').checked = false;
 
   document.getElementById('output').value = '';
