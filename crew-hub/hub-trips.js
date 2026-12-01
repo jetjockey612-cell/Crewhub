@@ -179,7 +179,7 @@
     var body = [];
     legs.forEach(function(l){
       body.push('LEG ' + l.num, l.orig.code + ' (' + l.orig.name + ')', l.dest.code + ' (' + l.dest.name + ')');
-      if(l.pax !== null) body.push(String(l.pax));
+      body.push(String(l.pax === null ? 0 : l.pax)); // reposition legs print NO PASSENGERS instead of a count
       body.push(l.dep, l.arr, l.depZ, l.arrZ);
       if(l.nm !== null) body.push(String(l.nm));
       if(l.ete) body.push(l.ete);
