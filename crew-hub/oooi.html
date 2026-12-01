@@ -2201,11 +2201,13 @@ async function extractPdfText(file){
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   let fullText = '';
+  const rawItems = [];
   for(let p = 1; p <= pdf.numPages; p++){
     const page = await pdf.getPage(p);
     const content = await page.getTextContent();
     let lastY = null, line = '';
     for(const item of content.items){
+      rawItems.push(item.str);
       const y = item.transform[5];
       if(lastY !== null && Math.abs(y - lastY) > 2){
         fullText += line + '\n';
@@ -2216,6 +2218,7 @@ async function extractPdfText(file){
     }
     fullText += line + '\n\n';
   }
+  if(window.HubTrips && HubTrips.normalize){ const n = HubTrips.normalize(rawItems, fullText); if(n.converted) return n.text; }
   return fullText;
 }
 

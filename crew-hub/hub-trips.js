@@ -72,7 +72,137 @@
       }
       text += line + '\n\n';
     }
-    return { items: items, text: text };
+    var n = normalize(items, text);
+    return { items: n.items, text: n.text };
+  }
+
+
+  // ---------- New trip sheet layout (Dec 2026) ----------
+  // The sheet now has a leg summary table, "LEG n • Day, Mon D, YYYY" blocks, separate local / Z times and an
+  // explicit ARRIVAL FBO block. Rather than teach every tool two layouts, convert the new one into the item list
+  // the tools already read. Old sheets pass through untouched. Passport / DOB / emergency data is dropped here,
+  // so none of it is ever stored on the device.
+  var WK = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  function isNewLayout(items){
+    var air = false, blk = false;
+    var t = items.map(function(x){ return String(x).trim(); }).filter(function(x){ return x !== ''; });
+    for(var i=0;i<t.length;i++){
+      var s = t[i];
+      if(s === 'Aircraft:') air = true;
+      if(/^LEG\s+\d+$/i.test(s) && t[i+1] === '\u2022') blk = true;
+      if(s === 'TAIL NUMBER:') return false;
+    }
+    return air && blk;
+  }
+  function hm(s){ var m = String(s).match(/^(\d{1,2}):(\d{2})/); return m ? (+m[1])*60 + (+m[2]) : null; }
+  function offMin(localMin, zMin){ var d = ((localMin - zMin) % 1440 + 1440) % 1440; if(d > 14*60) d -= 1440; return d; }
+  function stamp(ms, min){
+    var d = new Date(ms), h = Math.floor(min/60) % 24, m = min % 60;
+    return WK[d.getUTCDay()] + ' ' + pad(d.getUTCDate()) + '-' + MONTH_NAMES[d.getUTCMonth()] + '-' + d.getUTCFullYear() + ' ' + pad(h) + ':' + pad(m);
+  }
+  function convertNew(items){
+    var t = items.map(function(x){ return String(x).trim(); }).filter(function(x){ return x !== ''; });
+    var out = { items: [], text: '' };
+    var tripNum = null, tail = null, model = null;
+    for(var i=0;i<t.length;i++){
+      if(t[i] === 'Trip:' && t[i+1]){ var m = t[i+1].match(/^([A-Z0-9]+)\b/); if(m) tripNum = m[1]; out.tripFull = t[i+1].replace(/^[A-Z0-9]+\s*\u00b7?\s*/,''); break; }
+    }
+    for(i=0;i<t.length;i++){
+      if(t[i] === 'Aircraft:'){ tail = t[i+1] || null; if(t[i+2] && /^\(.+\)$/.test(t[i+2])) model = t[i+2].slice(1,-1); break; }
+    }
+    // Leg blocks
+    var starts = [];
+    for(i=0;i<t.length;i++){
+      if(/^LEG\s+\d+$/i.test(t[i]) && t[i+1] === '•') starts.push(i);
+    }
+    var end = t.indexOf('PASSENGER MANIFEST'); if(end < 0) end = t.length;
+    var legs = [], pic = null, sic = null;
+    for(var k=0;k<starts.length;k++){
+      var a = starts[k], b = (k+1 < starts.length) ? starts[k+1] : end, c = t.slice(a, Math.max(a+1, b));
+      var num = +c[0].match(/(\d+)/)[1];
+      var dm = (c[2] || '').match(/^[A-Za-z]{3},\s*([A-Za-z]{3})\s+(\d{1,2}),\s*(\d{4})$/);
+      var pax = null; for(var q=0;q<Math.min(c.length,8);q++){ var pm = c[q].match(/^(\d{1,3})\s+PAX$/i); if(pm) pax = +pm[1]; }
+      var tm = [], icao = [], names = [], z = [], nm = null, ete = null;
+      for(q=3;q<c.length;q++){
+        var s = c[q];
+        if(/^\d{1,2}:\d{2}L$/.test(s)) tm.push(s);
+        else if(/^\d{1,2}:\d{2}Z$/.test(s)) z.push(s);
+        else if(/^[A-Z0-9]{4}$/.test(s) && icao.length < 2 && /^[A-Z]/.test(s)) icao.push(s);
+        else if(/^(\d+)\s+NM$/.test(s) && nm === null) nm = +s.match(/^(\d+)/)[1];
+        else if(s === 'ETE' && ete === null && /^\d{1,2}:\d{2}$/.test(c[q+1] || '')) ete = c[q+1];
+        if(s === 'DEPARTURE FBO' || s === 'ARRIVAL FBO') break;
+      }
+      // the first four timed items are dep L, dep Z, arr Z, arr L in print order
+      var depL = tm[0], arrL = tm[1], depZ = z[0], arrZ = z[1];
+      // airport names: the line after each ICAO code
+      var idx = 0, ap = [];
+      for(q=3;q<c.length && ap.length < 2;q++){
+        if(c[q] === icao[ap.length] && (!ap.length || q > ap[0].q)){ ap.push({ code: c[q], name: c[q+1] || '', q: q }); }
+      }
+      if(!dm || ap.length < 2 || !depL || !arrL || !depZ || !arrZ) continue;
+      var mon = MON.indexOf(dm[1].toLowerCase()); if(mon < 0) continue;
+      var dayMs = Date.UTC(+dm[3], mon, +dm[2]);
+      var dLm = hm(depL), dZm = hm(depZ), aLm = hm(arrL), aZm = hm(arrZ);
+      var dOff = offMin(dLm, dZm), aOff = offMin(aLm, aZm);
+      var depUtc = dayMs + (dLm - dOff) * 60000;
+      var arrUtc = depUtc + (((aZm - dZm) % 1440 + 1440) % 1440) * 60000;
+      var depZms = depUtc - (depUtc % 86400000), arrZms = arrUtc - (arrUtc % 86400000);
+      // local calendar days: shift the UTC instant by the local offset
+      var depLocDay = dayMs, arrLocMs = arrUtc + aOff * 60000, arrLocDay = arrLocMs - (arrLocMs % 86400000);
+      // FBO / crew inside the block
+      var fbo = null, fboEmail = null, fi = c.indexOf('ARRIVAL FBO');
+      if(fi >= 0){
+        for(q=fi+1;q<c.length && q<fi+12;q++){
+          if(/^(DEPARTURE|ARRIVAL) SERVICES/.test(c[q]) || c[q] === 'CREW') break;
+          if(!fbo && !EMAIL_RE.test(c[q]) && !/^\+?[\d\s()-]{7,}$/.test(c[q])) fbo = c[q];
+          if(!fboEmail && EMAIL_RE.test(c[q])) fboEmail = c[q];
+        }
+      }
+      if(pic === null){
+        for(q=0;q<c.length;q++){
+          if(c[q] === 'PIC' && c[q+1]) pic = c[q+1];
+          if(c[q] === 'SIC' && c[q+1]) sic = c[q+1];
+        }
+      }
+      legs.push({ num: num, orig: ap[0], dest: ap[1], pax: pax, nm: nm, ete: ete,
+        dep: stamp(depLocDay, dLm), arr: stamp(arrLocDay, aLm), depZ: stamp(depZms, dZm), arrZ: stamp(arrZms, aZm),
+        fbo: fbo, fboEmail: fboEmail });
+    }
+    if(!legs.length) return null;
+    var head = [];
+    head.push('Cook Flight Operations', 'TRIP ' + (tripNum || '') + ': ' + (out.tripFull || ''));
+    if(tail){ head.push(tail, 'TAIL NUMBER:'); }
+    if(model){ head.push(model, 'AIRCRAFT MODEL:'); }
+    if(pic) head.push('PIC', pic);
+    if(sic) head.push('SIC', sic);
+    var body = [];
+    legs.forEach(function(l){
+      body.push('LEG ' + l.num, l.orig.code + ' (' + l.orig.name + ')', l.dest.code + ' (' + l.dest.name + ')');
+      if(l.pax !== null) body.push(String(l.pax));
+      body.push(l.dep, l.arr, l.depZ, l.arrZ);
+      if(l.nm !== null) body.push(String(l.nm));
+      if(l.ete) body.push(l.ete);
+      body.push(l.dest.code + ' ARRIVAL SERVICES');
+      if(l.fbo) body.push(l.fbo);
+      if(l.fboEmail) body.push(l.fboEmail);
+    });
+    out.items = head.concat(body);
+    var txt = [];
+    txt.push('TRIP ' + (tripNum || '') + ': ' + (out.tripFull || ''));
+    if(tail) txt.push('TAIL NUMBER: ' + tail);
+    if(model) txt.push('AIRCRAFT MODEL: ' + model);
+    body.forEach(function(x){ txt.push(/^LEG\s+\d+$/.test(x) ? x + ' PAX' : x); });
+    out.text = txt.join('\n') + '\n';
+    return out;
+  }
+  // Public: hand it the raw items; get back items + text the tools' existing parsers understand.
+  function normalize(items, text){
+    if(isNewLayout(items)){
+      var c = convertNew(items);
+      if(c) return { items: c.items, text: c.text, converted: true };
+    }
+    return { items: items, text: text || items.join('\n'), converted: false };
   }
 
   // ---------- Summary parse (for the trip cards, the ETE flag and tool pre-fill) ----------
@@ -338,6 +468,6 @@
 
   window.HubTrips = {
     MAX: MAX, list: list, active: active, setActive: setActive, remove: remove,
-    importFile: importFile, createBlank: createBlank, attachSheet: attachSheet, persist: persist, parseSummary: parseSummary, bar: bar, eteText: eteText, dateLabel: dateLabel
+    importFile: importFile, normalize: normalize, createBlank: createBlank, attachSheet: attachSheet, persist: persist, parseSummary: parseSummary, bar: bar, eteText: eteText, dateLabel: dateLabel
   };
 })();
