@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d1117">
+<title>Holdover Times</title>
+<style>
+  :root{color-scheme:dark;--bg:#0d1117;--panel:#151d28;--line:#243140;--text:#e8eef4;--dim:#8c9aa8;--ice:#7dd3fc;--amber:#ffb300;--red:#ff6b5e;--green:#4ade80}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Avenir Next","Avenir",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  .wrap{max-width:620px;margin:0 auto}
+  .bar{display:flex;gap:10px;align-items:center;margin:8px 0 16px}
+  .home{display:flex;align-items:center;padding:0 16px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-weight:600;font-size:15px;text-decoration:none}
+  .ver{margin-left:auto;font-size:12px;color:var(--dim)}
+  h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--dim);font-size:14px;line-height:1.45;margin:0 0 14px}
+  .card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px;margin-bottom:12px}
+  .card h2{font-size:15px;margin:0 0 10px;color:var(--ice)}
+  label.l{display:block;color:var(--dim);font-size:13px;margin:12px 0 5px}
+  label.l:first-of-type{margin-top:0}
+  select,input[type=number]{width:100%;min-height:48px;border:1px solid #33455a;border-radius:10px;background:#0f1620;color:var(--text);font:inherit;font-size:17px;padding:0 12px}
+  select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 20px) 21px,calc(100% - 14px) 21px;background-size:6px 6px;background-repeat:no-repeat;padding-right:36px}
+  .seg{display:grid;gap:8px}
+  .seg.c4{grid-template-columns:repeat(4,1fr)} .seg.c3{grid-template-columns:repeat(3,1fr)} .seg.c2{grid-template-columns:repeat(2,1fr)}
+  .seg button{min-height:46px;border:1px solid var(--line);border-radius:10px;background:#0f1620;color:var(--dim);font:inherit;font-size:15px;font-weight:600}
+  .seg button[aria-pressed=true]{background:var(--ice);color:#0d1117;border-color:var(--ice)}
+  .seg button:disabled{opacity:.35}
+  button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+  .temp{display:grid;grid-template-columns:56px 1fr 56px 56px;gap:8px}
+  .temp button{min-height:48px;border:1px solid #33455a;border-radius:10px;background:#1d2631;color:var(--text);font-size:22px;font-weight:700}
+  .temp input{text-align:center;font-size:22px;font-weight:700}
+  .toggle{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:12px;font-size:15px;line-height:1.35}
+  .toggle input{width:26px;height:26px;flex:none;accent-color:var(--ice)}
+  .hint{color:var(--dim);font-size:13px;line-height:1.45;margin:6px 2px 0}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:14px;background:#1d2631;border:1px solid #33455a;margin-left:6px}
+  .badge.heavy{background:#3a1613;border-color:var(--red);color:var(--red)}
+  .res{border-color:#33455a}
+  .big{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:2px 0 4px;font-variant-numeric:tabular-nums}
+  .big small{font-size:15px;font-weight:600;color:var(--dim);margin-left:6px;letter-spacing:0}
+  .none{border-color:var(--red)} .none .big{color:var(--red);font-size:26px;line-height:1.2}
+  .ctx{color:var(--dim);font-size:14px;line-height:1.5;margin:0 0 12px}
+  .ctx b{color:var(--text)}
+  .warn{border-left:4px solid var(--amber);background:#241d0c;border-radius:8px;padding:9px 12px;margin:8px 0;font-size:14px;line-height:1.45}
+  .warn.red{border-color:var(--red);background:#2a1513}
+  .go{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--ice);color:#0d1117;font:inherit;font-size:17px;font-weight:800;margin-top:6px}
+  .go.ghost{background:#1d2631;color:var(--text);border:1px solid #33455a}
+  details{margin-top:10px;border-top:1px solid #1d2835;padding-top:8px}
+  summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer}
+  details ol,details ul{margin:6px 0 4px;padding-left:20px;color:#cdd7e1;font-size:13.5px;line-height:1.5}
+  details li{margin-bottom:6px}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px -4px 4px}
+  table{border-collapse:collapse;font-size:12.5px;min-width:100%;font-variant-numeric:tabular-nums}
+  th,td{border:1px solid #243140;padding:5px 6px;text-align:center;white-space:nowrap}
+  th{background:#1a2431;color:var(--dim);font-weight:600;white-space:normal;min-width:64px}
+  td.bl{text-align:left;color:var(--dim);background:#121a24}
+  td.hit{background:var(--ice);color:#0d1117;font-weight:800}
+  tr.hitrow td.bl{color:var(--text)}
+  sup{font-size:9px;color:var(--amber)}
+  #timer{position:sticky;top:max(6px,env(safe-area-inset-top));z-index:5;border:2px solid var(--green);border-radius:14px;background:#0f1d16;padding:12px 14px;margin-bottom:12px}
+  #timer[hidden]{display:none}
+  #timer.amber{border-color:var(--amber);background:#241d0c} #timer.red{border-color:var(--red);background:#2a1513}
+  #timer.done{border-color:var(--red);background:#5a1a14;animation:fl 1s steps(2) infinite}
+  @media (prefers-reduced-motion:reduce){#timer.done{animation:none}}
+  @keyframes fl{50%{background:#2a1513}}
+  .tl{font-size:13px;color:var(--dim)} .tt{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  .trow{display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .tstop{min-height:46px;padding:0 18px;border-radius:10px;border:1px solid #4a5a6e;background:#1d2631;color:var(--text);font:inherit;font-weight:700}
+  .foot{color:var(--dim);font-size:12px;line-height:1.5;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><a class="home" href="index.html">Home</a><span class="ver">Hub 1.9.0</span></div>
+  <h1>Holdover times</h1>
+  <p class="sub">FAA Winter 2026–27 tables. Pick the fluid and the weather; get the published range. Works offline.</p>
+
+  <div id="timer" hidden role="timer" aria-live="off">
+    <div class="trow"><div><div class="tl" id="tlab"></div><div class="tt" id="tclock">0:00</div></div><button class="tstop" id="tstop" type="button">Stop</button></div>
+    <div class="tl" id="tsub"></div>
+  </div>
+
+  <div class="card">
+    <h2>Fluid</h2>
+    <div class="seg c4" id="types" role="group" aria-label="Fluid type"></div>
+    <div id="fluidSel">
+      <label class="l" for="mfr">Manufacturer</label><select id="mfr"></select>
+      <label class="l" for="prod">Product</label><select id="prod"></select>
+    </div>
+    <div id="mixWrap"><label class="l">Mix (fluid / water)</label><div class="seg c3" id="mix" role="group" aria-label="Mix"></div></div>
+    <div id="rampWrap" hidden><label class="l" for="ramp">Ramp test speed</label>
+      <select id="ramp"><option value="low">Low speed (use if unsure)</option><option value="mid">Middle speed</option><option value="high">High speed</option></select>
+      <p class="hint">Check the aircraft manufacturer's documentation for the right speed. If uncertain, use low.</p></div>
+    <label class="toggle"><input type="checkbox" id="flaps"><span>Flaps/slats extended before de/anti-icing (adjusted times, FAA Appendix A)</span></label>
+  </div>
+
+  <div class="card">
+    <h2>Weather</h2>
+    <label class="l" for="cond">Precipitation</label><select id="cond"></select>
+    <div id="visWrap" hidden>
+      <label class="l">Visibility</label>
+      <div class="seg c2" id="vunit" role="group" aria-label="Visibility unit" style="margin-bottom:8px"><button type="button" data-u="sm">Statute miles</button><button type="button" data-u="m">Meters</button></div>
+      <select id="visSm" aria-label="Visibility in statute miles"></select>
+      <input id="visM" type="number" inputmode="numeric" min="0" step="50" placeholder="e.g. 1200" aria-label="Visibility in meters" hidden>
+      <div class="seg c2" id="dn" role="group" aria-label="Day or night" style="margin-top:8px"><button type="button" data-d="day">Day</button><button type="button" data-d="night">Night</button></div>
+      <p class="hint" id="intens"></p>
+    </div>
+    <label class="l" for="temp">Outside air temperature</label>
+    <div class="temp">
+      <button type="button" id="tm" aria-label="Colder by 1">−</button>
+      <input id="temp" type="number" inputmode="decimal" step="1" aria-label="Outside air temperature">
+      <button type="button" id="tp" aria-label="Warmer by 1">+</button>
+      <button type="button" id="tsign" aria-label="Change sign">±</button>
+    </div>
+    <div class="seg c2" id="tunit" role="group" aria-label="Temperature unit" style="margin-top:8px"><button type="button" data-u="C">°C</button><button type="button" data-u="F">°F</button></div>
+  </div>
+
+  <div class="card res" id="res" aria-live="polite"></div>
+
+  <p class="foot" id="foot"></p>
+</div>
+<script src="hot-data.js"></script>
+<script>
+(function(){
+'use strict';
+var D = window.HOT_DATA;
+var COLNAME = {FF:'Freezing fog, freezing mist or ice crystals',SNFF:'Snow mixed with freezing fog',VLS:'Very light snow',LS:'Light snow',MS:'Moderate snow',SNOW:'Snow, snow grains or snow pellets',FZDZ:'Freezing drizzle',LFZRA:'Light freezing rain',MSNRA:'Moderate snow mixed with rain',RACW:'Rain on cold-soaked wing',OTHER:'Other'};
+var COLSHORT = {FF:'Fog / mist / ice crystals',SNFF:'Snow + freezing fog',VLS:'Very light snow',LS:'Light snow',MS:'Moderate snow',SNOW:'Snow (all)',FZDZ:'Freezing drizzle',LFZRA:'Light frz. rain',MSNRA:'Mod. snow + rain',RACW:'Rain, cold-soaked wing',OTHER:'Other'};
+var CONDS = [
+  ['FROST','Active frost'],
+  ['FF','Freezing fog, freezing mist or ice crystals'],
+  ['SNOW','Snow, snow grains or snow pellets'],
+  ['SNFF','Snow mixed with freezing fog'],
+  ['FZDZ','Freezing drizzle'],
+  ['LFZRA','Light freezing rain'],
+  ['MSNRA','Snow mixed with rain'],
+  ['RACW','Rain on a cold-soaked wing'],
+  ['OTHER','Other (heavy snow, ice pellets, moderate/heavy freezing rain, hail)']
+];
+var KEY = 'hot_state_v1';
+var S = {type:'IV', mfr:'', prod:0, mix:'100/0', cond:'FF', vunit:'sm', visSm:4, visM:'', dn:'day', temp:-5, unit:'C', flaps:false, ramp:'low'};
+try { var sv = JSON.parse(localStorage.getItem(KEY)||'null'); if(sv) for(var k in sv) if(k in S) S[k]=sv[k]; } catch(e){}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function $(id){ return document.getElementById(id); }
+function esc(t){ return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function tmin(s){ var p=s.split(':'); return (+p[0])*60+(+p[1]); }
+
+// ----- fluid lists -----
+function fluidsOf(type){ return D.fluids.filter(function(f){ return f.type===type; }); }
+function mfrsOf(type){
+  var list = fluidsOf(type), out = [], seen = {};
+  list.forEach(function(f){ var m = f.mfr||''; if(!seen[m]){ seen[m]=1; out.push(m); } });
+  out.sort(function(a,b){ if(a==='') return -1; if(b==='') return 1; return a.localeCompare(b); });
+  return out;
+}
+function currentFluid(){
+  var list = fluidsOf(S.type).filter(function(f){ return (f.mfr||'')===S.mfr; });
+  if(!list.length) list = fluidsOf(S.type);
+  return list[Math.min(S.prod, list.length-1)] || list[0];
+}
+function tableFor(fl, adj){
+  if(fl.ramp){ var r = fl.ramp[S.ramp] || fl.ramp.low; return D.tables[adj? r[1] : r[0]]; }
+  return D.tables[adj? fl.adj : fl.std];
+}
+
+// ----- build controls -----
+function buildTypes(){
+  var h=''; ['I','II','III','IV'].forEach(function(t){ h+='<button type="button" data-t="'+t+'" aria-pressed="'+(S.type===t)+'">Type '+t+'</button>'; });
+  $('types').innerHTML = h;
+}
+function buildFluidSel(){
+  var typ = S.type;
+  $('fluidSel').hidden = (typ==='I');
+  var ms = mfrsOf(typ);
+  if(ms.indexOf(S.mfr)<0) { S.mfr = ms[0]; S.prod = 0; }
+  $('mfr').innerHTML = ms.map(function(m){ return '<option value="'+esc(m)+'">'+esc(m===''?'Generic (brand not known)':m)+'</option>'; }).join('');
+  $('mfr').value = S.mfr;
+  var ps = fluidsOf(typ).filter(function(f){ return (f.mfr||'')===S.mfr; });
+  if(S.prod >= ps.length) S.prod = 0;
+  $('prod').innerHTML = ps.map(function(f,i){ return '<option value="'+i+'">'+esc(f.name)+'</option>'; }).join('');
+  $('prod').value = String(S.prod);
+  $('rampWrap').hidden = (typ!=='III');
+  $('mixWrap').hidden = (typ==='I');
+  buildMix();
+}
+function buildMix(){
+  var h=''; ['100/0','75/25','50/50'].forEach(function(m){ h+='<button type="button" data-m="'+m+'" aria-pressed="'+(S.mix===m)+'">'+m+'</button>'; });
+  $('mix').innerHTML = h;
+}
+function buildCond(){
+  $('cond').innerHTML = CONDS.map(function(c){ return '<option value="'+c[0]+'">'+esc(c[1])+'</option>'; }).join('');
+  $('cond').value = S.cond;
+  $('visSm').innerHTML = D.vis.map(function(v,i){ return '<option value="'+i+'">'+esc(v.label)+' SM</option>'; }).join('');
+  $('visSm').value = String(S.visSm);
+  $('visM').value = S.visM;
+}
+function syncUnits(){
+  [].forEach.call($('vunit').children,function(b){ b.setAttribute('aria-pressed', b.dataset.u===S.vunit); });
+  [].forEach.call($('dn').children,function(b){ b.setAttribute('aria-pressed', b.dataset.d===S.dn); });
+  [].forEach.call($('tunit').children,function(b){ b.setAttribute('aria-pressed', b.dataset.u===S.unit); });
+  $('visSm').hidden = S.vunit!=='sm'; $('visM').hidden = S.vunit!=='m';
+  $('visWrap').hidden = !(S.cond==='SNOW' || S.cond==='MSNRA');
+  $('temp').value = S.temp;
+}
+
+// ----- visibility -> snow intensity (FAA Table 57) -----
+function intensity(){
+  var row=null, i, v = D.vis;
+  if(S.vunit==='sm'){ row = v[+S.visSm] || null; }
+  else {
+    var m = parseFloat(S.visM);
+    if(isNaN(m)) return null;
+    for(i=0;i<v.length;i++){ if(v[i].m===null || m<=v[i].m){ row=v[i]; break; } }
+  }
+  if(!row) return null;
+  var cold = (S.unit==='C') ? (S.temp<=-1) : (S.temp<=30);   // Table 57: -1 °C (30 °F) and below
+  var idx = (S.dn==='day'?0:2) + (cold?0:1);
+  return {name: row.v[idx], row: row, cold: cold};
+}
+
+// ----- lookup -----
+function bandFor(t, T, unit){
+  for(var i=0;i<t.bands.length;i++){
+    var b=t.bands[i], r = unit==='F' ? b.f : b.c;
+    if(!r) continue;
+    if('ge' in r && T < r.ge) continue;
+    if('lt' in r && T >= r.lt) continue;
+    return b;
+  }
+  return null;
+}
+function noteText(t,n){ return t.notes[n] || ''; }
+function tempC(){ return S.unit==='C' ? S.temp : (S.temp-32)*5/9; }
+
+function lookup(){
+  var fl = currentFluid(), adj = S.flaps, t, R = {fluid:fl, adj:adj, warns:[], notes:[]};
+  var cond = S.cond;
+  R.condLabel = (CONDS.filter(function(c){return c[0]===cond;})[0]||[])[1];
+  if(cond==='FROST'){
+    t = D.tables[adj?'A1':'S1']; R.table=t; R.col='FROST'; R.title = (adj?'Adjusted active frost':'Active frost')+' holdover times';
+    var b = bandFor(t, S.temp, S.unit); if(S.type==='I'){ b=null; }
+    if(S.type==='I'){
+      var v = t.typeI.alu; R.ok=true; R.lo=v; R.hi=v; R.band='All temperatures (Type I, aluminum)'; R.mix=null; R.ctxFluid='Type I (aluminum)';
+      R.notes = Object.keys(t.notes).map(function(k){return [k,t.notes[k]];});
+      return R;
+    }
+    if(!b){ R.ok=false; R.reason='No active frost holdover times exist at this temperature (colder than the lowest band).'; return R; }
+    R.band = S.unit==='C'? b.lab : (b.flab||b.lab);
+    var row = b.rows.filter(function(r){ return r.mix===S.mix; })[0];
+    var c = row && row.cells[S.type];
+    R.mix=S.mix; R.ctxFluid = 'Type '+S.type+' (frost tables are by fluid type, not brand)';
+    R.notes = Object.keys(t.notes).map(function(k){return [k,t.notes[k]];});
+    if(!c){ R.ok=false; R.reason = row ? 'No active frost holdover time is published for Type '+S.type+' at '+S.mix+' in this temperature band.' : S.mix+' is not listed for Type '+S.type+' in this temperature band.'; return R; }
+    R.ok=true; R.lo=c[0]; R.hi=c[1]; R.hit={band:b,row:row,col:S.type}; return R;
+  }
+  t = tableFor(fl, adj); R.table=t;
+  R.ctxFluid = 'Type '+fl.type+' · '+(fl.mfr? fl.mfr+' ':'')+fl.name;
+  R.notes = Object.keys(t.notes).map(function(k){return [+k,t.notes[k]];}).sort(function(a,b){return a[0]-b[0];});
+  // choose column
+  var col = cond, it = null;
+  if(cond==='SNOW' || cond==='MSNRA'){
+    it = intensity(); R.intensity = it;
+    if(!it){ R.ok=false; R.reason='Enter the visibility to find the snow intensity.'; return R; }
+    if(it.name==='Heavy'){ R.ok=false; R.reason='Heavy snow intensity: no holdover times exist.'; return R; }
+    if(cond==='SNOW'){
+      var want = {'Very Light':'VLS','Light':'LS','Moderate':'MS'}[it.name];
+      col = (t.cols.indexOf(want)>=0) ? want : 'SNOW';
+    } else {
+      if(it.name==='Moderate') col='MSNRA';
+      else { col='LFZRA'; R.warns.push('Very light or light snow mixed with light rain or drizzle: use the light freezing rain times (table note on snow mixed with rain).'); }
+    }
+  }
+  if(cond==='OTHER'){ R.ok=false; R.reason='No holdover time guidelines exist for this condition. (The FAA publishes allowance times for ice pellets and small hail for some fluids, not covered here.)'; return R; }
+  R.col = col;
+  if(t.cols.indexOf(col)<0){ R.ok=false; R.reason='This table has no column for that condition.'; return R; }
+  var b2 = bandFor(t, S.temp, S.unit);
+  if(!b2){ R.ok=false; R.reason='No holdover time guidelines exist at this temperature: it is colder than the lowest band in this fluid’s table. Also check the fluid’s lowest operational use temperature.'; return R; }
+  R.band = S.unit==='C'? b2.lab : (b2.flab||b2.lab);
+  var mix = (S.type==='I') ? null : S.mix; R.mix=mix;
+  var row2 = b2.rows.filter(function(r){ return r.mix===mix; })[0];
+  if(!row2){ R.ok=false; R.reason = S.mix+' is not listed for this fluid in this temperature band. Listed here: '+b2.rows.map(function(r){return r.mix;}).join(', ')+'.'; return R; }
+  var cell = row2.cells[col];
+  R.hit = {band:b2,row:row2,col:col};
+  if(!cell){
+    R.ok=false;
+    if(!Object.keys(row2.cells).length) R.reason = S.mix+' is shown as N/A for this fluid (no holdover time published).';
+    else R.reason = 'No holdover time guideline is published for this condition in this temperature band.';
+    return R;
+  }
+  // footnote-driven limits (read from the table's own notes)
+  var fns = (cell[2]||[]).concat((t.hdr && t.hdr[col])||[]);
+  var Tc = tempC(), limitHit=null;
+  fns.forEach(function(n){
+    var tx = noteText(t,n), m;
+    if(/No holdover time guidelines? exist for this condition for 0\s*°C/.test(tx) && Tc<=0.0001) limitHit = {n:n,tx:tx};
+    if((m = tx.match(/No holdover time guidelines? exist for this condition below (-?\d+)\s*°C/)) && Tc < +m[1]) limitHit = {n:n,tx:tx};
+  });
+  if(limitHit){ R.ok=false; R.reason = limitHit.tx; return R; }
+  R.ok=true; R.lo=cell[0]; R.hi=cell[1];
+  R.cellNotes = fns.map(function(n){ return [n, noteText(t,n)]; }).filter(function(x){return x[1];});
+  return R;
+}
+
+// ----- render -----
+function fmtRange(lo,hi){ return lo===hi ? lo : lo+' – '+hi; }
+function cautionsFor(R){
+  var k = R.col==='FROST' ? 'frost' : S.type;
+  var c = (D.cautions[k]||[]).slice();
+  if(R.col==='FROST' && S.type!=='I') c = c; 
+  return c;
+}
+function tableHtml(R){
+  var t=R.table, hit=R.hit, h='';
+  if(t.kind==='frost'){
+    h+='<table><tr><th>OAT</th><th>Mix</th><th>Type II</th><th>Type III</th><th>Type IV</th></tr>';
+    t.bands.forEach(function(b){ b.rows.forEach(function(r,i){
+      var on = hit && hit.row===r;
+      h+='<tr class="'+(on?'hitrow':'')+'">'+(i===0?'<td class="bl" rowspan="'+b.rows.length+'">'+esc(b.lab)+'</td>':'')+'<td class="bl">'+esc(r.mix)+'</td>';
+      ['II','III','IV'].forEach(function(c){ var v=r.cells[c]; h+='<td class="'+(on&&hit.col===c?'hit':'')+'">'+(v?esc(v[0]):'—')+'</td>'; });
+      h+='</tr>'; }); });
+    h+='</table>'; return h;
+  }
+  var cols=t.cols.filter(function(c){return c!=='OTHER';});
+  h+='<table><tr><th>OAT</th>'+(S.type==='I'?'':'<th>Mix</th>')+cols.map(function(c){return '<th>'+esc(COLSHORT[c])+'</th>';}).join('')+'</tr>';
+  t.bands.forEach(function(b){ b.rows.forEach(function(r,i){
+    var on = hit && hit.row===r;
+    h+='<tr class="'+(on?'hitrow':'')+'">'+(i===0?'<td class="bl" rowspan="'+b.rows.length+'">'+esc(b.lab)+'</td>':'')+(S.type==='I'?'':'<td class="bl">'+esc(r.mix)+'</td>');
+    cols.forEach(function(c){ var v=r.cells[c];
+      h+='<td class="'+(on&&hit.col===c?'hit':'')+'">'+(v? esc(fmtRange(v[0],v[1]))+((v[2]&&v[2].length)?'<sup>'+v[2].join(',')+'</sup>':'') : '—')+'</td>'; });
+    h+='</tr>'; }); });
+  h+='</table>'; return h;
+}
+function render(){
+  var R = lookup(), el = $('res'), h='';
+  var tname = R.table ? ('FAA Table '+(R.table.adj?'Adj-':'')+R.table.n+', page '+R.table.pgl) : '';
+  el.className = 'card res'+(R.ok?'':' none');
+  var cond = R.condLabel;
+  if(R.intensity){ cond += ' <span class="badge'+(R.intensity.name==='Heavy'?' heavy':'')+'">'+esc(R.intensity.name)+'</span>'; }
+  var ctx = '<b>'+esc(R.ctxFluid||'')+'</b>'+(R.mix?' · '+esc(R.mix):'')+'<br>'+cond+'<br>'+esc(S.temp+' °'+S.unit)+(R.band?' · band '+esc(R.band):'')+(S.flaps?'<br><b>Adjusted for flaps/slats extended</b>':'');
+  if(R.ok){
+    h += '<div class="big">'+esc(fmtRange(R.lo,R.hi))+'<small>hh:mm</small></div>';
+    h += '<p class="ctx">'+ctx+'<br>'+esc(tname)+'</p>';
+    if(R.lo!==R.hi) h += '<div class="warn">Plan on the <b>low end ('+esc(R.lo)+')</b>. The time falls anywhere in this range depending on conditions; heavier weather shortens it.</div>';
+    R.warns.forEach(function(w){ h+='<div class="warn">'+esc(w)+'</div>'; });
+    (R.cellNotes||[]).forEach(function(n){ h+='<div class="warn"><b>Note '+n[0]+':</b> '+esc(n[1])+'</div>'; });
+    h += '<button class="go" id="startT" type="button">Start timer at '+esc(R.lo)+'</button>';
+    h += '<p class="hint">Start when the final de/anti-icing application begins.</p>';
+  } else {
+    h += '<div class="big">No holdover time</div><p class="ctx" style="margin-top:8px">'+esc(R.reason||'')+'</p><p class="ctx">'+ctx+(tname?'<br>'+esc(tname):'')+'</p>';
+  }
+  if(R.table){
+    h += '<details><summary>Show the FAA table</summary><div class="tw">'+tableHtml(R)+'</div><p class="hint">Highlighted cell is the result. A dash means the table shows no time for that cell. Small numbers refer to the notes below.</p></details>';
+    if(R.notes && R.notes.length) h += '<details><summary>Table notes</summary><ol style="list-style:none;padding-left:0">'+R.notes.map(function(n){return '<li><b>'+esc(n[0])+'</b> '+esc(n[1])+'</li>';}).join('')+'</ol></details>';
+    var cs = cautionsFor(R);
+    if(cs.length) h += '<details open><summary>Cautions</summary><ul>'+cs.map(function(c){return '<li>'+esc(c)+'</li>';}).join('')+'</ul></details>';
+  }
+  el.innerHTML = h;
+  var b=$('startT'); if(b) b.onclick=function(){ startTimer(R); };
+  $('foot').textContent = D.source+'. Guidance only: the FAA tables govern and the pilot in command is responsible for the decision. Verify the cell against the FAA document (table and page shown above).';
+}
+
+// ----- timer -----
+var TK='hot_timer_v1', timer=null, tick=null, actx=null, beepI=null, wl=null;
+function loadTimer(){ try{ timer=JSON.parse(localStorage.getItem(TK)||'null'); }catch(e){ timer=null; } }
+function saveTimer(){ try{ if(timer) localStorage.setItem(TK,JSON.stringify(timer)); else localStorage.removeItem(TK); }catch(e){} }
+function startTimer(R){
+  try{ var AC=window.AudioContext||window.webkitAudioContext; if(AC){ actx = actx||new AC(); if(actx.resume) actx.resume(); } }catch(e){}
+  var now=Date.now();
+  timer={start:now, lo:now+tmin(R.lo)*60000, hi:now+tmin(R.hi)*60000, label:(R.ctxFluid||'')+(R.mix?' '+R.mix:'')+' · '+(R.condLabel||'')+' · '+S.temp+' °'+S.unit, loS:R.lo, hiS:R.hi, done:false};
+  saveTimer(); try{ if(navigator.wakeLock){ navigator.wakeLock.request('screen').then(function(l){ wl=l; }).catch(function(){}); } }catch(e){}
+  runTimer();
+}
+function pad(n){ return (n<10?'0':'')+n; }
+function clock(ms){ var d=new Date(ms); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function runTimer(){
+  if(tick){ clearInterval(tick); tick=null; }
+  var el=$('timer');
+  if(!timer){ el.hidden=true; stopBeep(); return; }
+  el.hidden=false;
+  function upd(){
+    if(!timer) return;
+    var rem=timer.lo-Date.now(), box=$('timer');
+    if(rem<=0){
+      $('tclock').textContent='0:00'; $('tlab').textContent='LOW END REACHED · '+timer.label;
+      box.className='done'; if(!timer.done){ timer.done=true; saveTimer(); beep(); }
+      var over=Math.floor(-rem/60000); $('tsub').textContent='Low end passed '+over+' min ago ('+timer.loS+'). High end was '+timer.hiS+' at '+clock(timer.hi)+'.';
+      return;
+    }
+    var s=Math.ceil(rem/1000), m=Math.floor(s/60), sec=s%60;
+    $('tclock').textContent=(m>=60? Math.floor(m/60)+':'+pad(m%60) : m)+':'+pad(sec);
+    $('tlab').textContent='Holdover · '+timer.label;
+    box.className = rem<=300000 ? 'red' : rem<=600000 ? 'amber' : '';
+    $('tsub').textContent='Low end '+timer.loS+' at '+clock(timer.lo)+(timer.hiS!==timer.loS?' · High end '+timer.hiS+' at '+clock(timer.hi):'')+' · started '+clock(timer.start);
+  }
+  upd(); tick=setInterval(upd,500);
+}
+function beep(){
+  stopBeep();
+  try{ if(navigator.vibrate) navigator.vibrate([400,200,400,200,400]); }catch(e){}
+  var n=0;
+  function one(){
+    try{ if(!actx) return; var o=actx.createOscillator(), g=actx.createGain(); o.type='square'; o.frequency.value=880; g.gain.value=0.2; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime+0.35); }catch(e){}
+    if(++n>=60) stopBeep();
+  }
+  one(); beepI=setInterval(one,900);
+}
+function stopBeep(){ if(beepI){ clearInterval(beepI); beepI=null; } }
+$('tstop').onclick=function(){ timer=null; saveTimer(); stopBeep(); try{ if(wl){ wl.release(); wl=null; } }catch(e){} runTimer(); };
+document.addEventListener('visibilitychange',function(){ if(!document.hidden && timer) runTimer(); });
+
+// ----- events -----
+function all(){ save(); buildFluidSel(); syncUnits(); render(); }
+$('types').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; S.type=b.dataset.t; S.mfr=''; S.prod=0; buildTypes(); all(); });
+$('mfr').onchange=function(){ S.mfr=this.value; S.prod=0; all(); };
+$('prod').onchange=function(){ S.prod=+this.value; save(); render(); };
+$('mix').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; S.mix=b.dataset.m; buildMix(); save(); render(); });
+$('ramp').onchange=function(){ S.ramp=this.value; save(); render(); };
+$('flaps').onchange=function(){ S.flaps=this.checked; save(); render(); };
+$('cond').onchange=function(){ S.cond=this.value; save(); syncUnits(); render(); };
+$('visSm').onchange=function(){ S.visSm=+this.value; save(); render(); };
+$('visM').oninput=function(){ S.visM=this.value; save(); render(); };
+$('vunit').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; S.vunit=b.dataset.u; save(); syncUnits(); render(); });
+$('dn').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; S.dn=b.dataset.d; save(); syncUnits(); render(); });
+$('temp').oninput=function(){ var v=parseFloat(this.value); if(!isNaN(v)){ S.temp=v; save(); render(); } };
+$('tm').onclick=function(){ S.temp=Math.round(S.temp)-1; save(); syncUnits(); render(); };
+$('tp').onclick=function(){ S.temp=Math.round(S.temp)+1; save(); syncUnits(); render(); };
+$('tsign').onclick=function(){ S.temp=-S.temp; save(); syncUnits(); render(); };
+$('tunit').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b||b.dataset.u===S.unit) return;
+  S.temp = b.dataset.u==='F' ? Math.round(S.temp*9/5+32) : Math.round((S.temp-32)*5/9); S.unit=b.dataset.u; save(); syncUnits(); render(); });
+
+buildTypes(); buildCond(); $('flaps').checked=S.flaps; $('ramp').value=S.ramp;
+all(); loadTimer(); runTimer();
+window.__hot = {lookup:lookup, S:S, D:D, intensity:intensity};
+})();
+</script>
+</body>
+</html>
