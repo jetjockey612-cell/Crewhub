@@ -350,7 +350,7 @@
     var ex;
     try { ex = extractText(raw); } catch(e){ return { error: 'read', message: 'Could not read that text.' }; }
     var r = importExtracted(ex);
-    if(r.error === 'noLegs') r.message = 'No legs found in that text. Copy the trip sheet PDF itself, or use the Shortcut that copies its text.';
+    if(r.error === 'noLegs') r.message = 'No legs found in that text. Copy the trip sheet PDF itself, or use the Shortcut that copies its text. Got ' + String(raw||'').length + ' characters, starting: \u201c' + String(raw||'').slice(0,140).replace(/\s+/g,' ') + '\u201d';
     return r;
   }
   function importExtracted(ex){
