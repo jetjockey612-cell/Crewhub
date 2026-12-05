@@ -350,7 +350,12 @@
     var ex;
     try { ex = extractText(raw); } catch(e){ return { error: 'read', message: 'Could not read that text.' }; }
     var r = importExtracted(ex);
-    if(r.error === 'noLegs') r.message = 'No legs found in that text. Copy the trip sheet PDF itself, or use the Shortcut that copies its text. Got ' + String(raw||'').length + ' characters, starting: \u201c' + String(raw||'').slice(0,140).replace(/\s+/g,' ') + '\u201d';
+    if(r.error === 'noLegs'){
+      var t = String(raw||''), cut = t.search(/PASSPORT|PASSENGER MANIFEST|DOB|Date of Birth/i);
+      if(cut > 0) t = t.slice(0, cut);
+      t = t.replace(/\(\d{3}\)\s*\d{3}-\d{4}/g, '(phone)').replace(/\r?\n/g, ' \u00b6 ').replace(/\t/g, ' \u2192 ');
+      r.message = 'No legs found in that text (' + String(raw||'').length + ' characters). Layout, with \u00b6 for line breaks: ' + t.slice(0, 1800);
+    }
     return r;
   }
   function importExtracted(ex){
