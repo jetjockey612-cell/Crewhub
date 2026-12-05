@@ -77,6 +77,28 @@
   }
 
 
+  // Text pasted from the clipboard (a PDF's text, e.g. from a Shortcut). Every non-empty line, and every wide gap
+  // inside a line, becomes one item, which is how the PDF reader's items come out too.
+  function tokenize(raw){
+    var items = [], prev = '';
+    String(raw || '').replace(/\r/g, '').split('\n').forEach(function(line){
+      line.split(/\t| {2,}/).forEach(function(x){
+        x = x.trim(); if(!x) return;
+        var parts = [x], m;
+        if((m = x.match(/^(LEG\s+\d+)\s*\u2022\s*(.*)$/i))){ parts = [m[1], '\u2022']; if(m[2]) parts.push(m[2]); }
+        else if(/^\d{1,2}:\d{2}[LZ](\s+\d{1,2}:\d{2}[LZ])+$/.test(x)) parts = x.split(/\s+/);
+        else if(prev === 'Aircraft:' && (m = x.match(/^(\S+)\s+(\(.+\))$/))) parts = [m[1], m[2]];
+        parts.forEach(function(p){ items.push(p); prev = p; });
+      });
+    });
+    return items;
+  }
+  function extractText(raw){
+    var items = tokenize(raw);
+    var n = normalize(items, String(raw || ''));
+    return { items: n.items, text: n.text };
+  }
+
   // ---------- New trip sheet layout (Dec 2026) ----------
   // The sheet now has a leg summary table, "LEG n • Day, Mon D, YYYY" blocks, separate local / Z times and an
   // explicit ARRIVAL FBO block. Rather than teach every tool two layouts, convert the new one into the item list
@@ -133,12 +155,29 @@
         else if(s === 'ETE' && ete === null && /^\d{1,2}:\d{2}$/.test(c[q+1] || '')) ete = c[q+1];
         if(s === 'DEPARTURE FBO' || s === 'ARRIVAL FBO') break;
       }
+      if(ete === null){ // pasted text: the FLIGHT / ETE values print on the row below as two times
+        for(q=3;q<c.length;q++){
+          if(c[q] === 'ETE'){
+            for(var w=q+1;w<Math.min(c.length,q+6);w++){
+              if(/^\d{1,2}:\d{2}$/.test(c[w]) && /^\d{1,2}:\d{2}$/.test(c[w+1] || '')){ ete = c[w+1]; break; }
+            }
+            break;
+          }
+        }
+      }
       // the first four timed items are dep L, dep Z, arr Z, arr L in print order
       var depL = tm[0], arrL = tm[1], depZ = z[0], arrZ = z[1];
       // airport names: the line after each ICAO code
       var idx = 0, ap = [];
       for(q=3;q<c.length && ap.length < 2;q++){
         if(c[q] === icao[ap.length] && (!ap.length || q > ap[0].q)){ ap.push({ code: c[q], name: c[q+1] || '', q: q }); }
+      }
+      if(ap.length === 2 && ap[1].q === ap[0].q + 1){ // pasted text: both codes share a row, names share the next one
+        var nmz = [];
+        for(q=ap[1].q+1;q<c.length && nmz.length<2;q++){
+          if(/^[A-Z][A-Z0-9 .&'\/-]+$/.test(c[q]) && !/\bNM$|\bPAX$/.test(c[q]) && c[q] !== 'DEPARTURE FBO') nmz.push(c[q]);
+        }
+        ap[0].name = nmz[0] || ''; ap[1].name = nmz[1] || '';
       }
       if(!dm || ap.length < 2 || !depL || !arrL || !depZ || !arrZ) continue;
       var mon = MON.indexOf(dm[1].toLowerCase()); if(mon < 0) continue;
@@ -153,14 +192,22 @@
       // FBO / crew inside the block
       var fbo = null, fboEmail = null, fi = c.indexOf('ARRIVAL FBO');
       if(fi >= 0){
-        for(q=fi+1;q<c.length && q<fi+12;q++){
+        var pasted = c[fi-1] === 'DEPARTURE FBO', nmsF = [], emF = [];
+        for(q=fi+1;q<c.length && q<fi+16;q++){
           if(/^(DEPARTURE|ARRIVAL) SERVICES/.test(c[q]) || c[q] === 'CREW') break;
-          if(!fbo && !EMAIL_RE.test(c[q]) && !/^\+?[\d\s()-]{7,}$/.test(c[q])) fbo = c[q];
+          if(EMAIL_RE.test(c[q])) { emF.push(c[q]); continue; }
+          if(pasted){ if(!emF.length && !nmsF.stop && /^[A-Z][A-Z0-9 .&'-]+$/.test(c[q])) nmsF.push(c[q]); else nmsF.stop = true; continue; }
+          if(!fbo && !/^\+?[\d\s()-]{7,}$/.test(c[q])) fbo = c[q];
           if(!fboEmail && EMAIL_RE.test(c[q])) fboEmail = c[q];
         }
+        if(pasted){ fbo = nmsF[1] || null; fboEmail = emF.length > 1 ? emF[1] : null; }
       }
       if(pic === null){
         for(q=0;q<c.length;q++){
+          if(c[q] === 'PIC' && c[q+1] === 'SIC'){ // pasted text: both roles on one row, both names on the next
+            var cn = []; for(var u=q+2;u<c.length && cn.length<2;u++){ if(/^[A-Za-z'.-]+(\s[A-Za-z'.-]+)*,\s*[A-Za-z'. -]+$/.test(c[u])) cn.push(c[u]); }
+            pic = cn[0] || null; sic = cn[1] || null; break;
+          }
           if(c[q] === 'PIC' && c[q+1]) pic = c[q+1];
           if(c[q] === 'SIC' && c[q+1]) sic = c[q+1];
         }
@@ -297,6 +344,16 @@
     var ex;
     try { ex = await extract(file); }
     catch(e){ return { error: 'read', message: 'Could not read that PDF.' }; }
+    return importExtracted(ex);
+  }
+  function importText(raw){
+    var ex;
+    try { ex = extractText(raw); } catch(e){ return { error: 'read', message: 'Could not read that text.' }; }
+    var r = importExtracted(ex);
+    if(r.error === 'noLegs') r.message = 'No legs found in that text. Copy the trip sheet PDF itself, or use the Shortcut that copies its text.';
+    return r;
+  }
+  function importExtracted(ex){
     var sum = parseSummary(ex.items);
     if(!sum.legs.length) return { error: 'noLegs', message: 'No legs found. Is this a Cook trip sheet?' };
 
@@ -468,6 +525,6 @@
 
   window.HubTrips = {
     MAX: MAX, list: list, active: active, setActive: setActive, remove: remove,
-    importFile: importFile, normalize: normalize, createBlank: createBlank, attachSheet: attachSheet, persist: persist, parseSummary: parseSummary, bar: bar, eteText: eteText, dateLabel: dateLabel
+    importFile: importFile, importText: importText, extractText: extractText, normalize: normalize, createBlank: createBlank, attachSheet: attachSheet, persist: persist, parseSummary: parseSummary, bar: bar, eteText: eteText, dateLabel: dateLabel
   };
 })();

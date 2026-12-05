@@ -163,6 +163,7 @@
   <p class="note">Import a trip sheet PDF, or start a trip with just an aircraft and date. You can keep up to 3 trips, each with its own saved work.</p>
   <div class="import-row">
     <button type="button" class="btn" id="importBtn">Import trip sheet</button>
+    <button type="button" class="btn" id="pasteBtn">Paste trip sheet</button>
     <button type="button" class="btn" id="blankBtn">Start without a sheet</button>
     <span id="importMsg" role="status" aria-live="polite"></span>
   </div>
@@ -174,6 +175,12 @@
       <input type="date" id="blankDate">
     </label>
     <div class="blank-actions"><button type="submit" class="btn">Start trip</button><button type="button" class="btn quiet" id="blankCancel">Cancel</button></div>
+  </form>
+  <form class="blank-form" id="pasteForm" hidden>
+    <label>Paste the trip sheet text here, then tap Import
+      <textarea id="pasteText" rows="5" style="width:100%;font-size:16px" placeholder="Long-press and choose Paste"></textarea>
+    </label>
+    <div class="blank-actions"><button type="submit" class="btn">Import</button><button type="button" class="btn quiet" id="pasteCancel">Cancel</button></div>
   </form>
   <input type="file" id="tripFile" accept="application/pdf" hidden>
   <input type="file" id="attachFile" accept="application/pdf" hidden>
@@ -234,7 +241,7 @@
   </div>
 
   <footer>
-    <span id="ver">Hub 1.8.3</span>
+    <span id="ver">Hub 1.8.4</span>
     <button type="button" id="refresh">Update this copy</button>
   </footer>
 </div>
@@ -243,7 +250,7 @@
 <script src="hub-trips.js"></script>
 <script>
 (function(){
-  var VERSION='1.8.3';
+  var VERSION='1.8.4';
   var st=document.getElementById('status'), tx=document.getElementById('statusText');
   var ready=false;
 
@@ -315,6 +322,41 @@
       renderTrips();
     });
   });
+  // Paste import: tap Paste trip sheet. Reads a copied PDF file if the browser hands it over, else copied text.
+  var pasteForm=document.getElementById('pasteForm'), pasteTxt=document.getElementById('pasteText');
+  function doneImport(r){
+    if(r.ok){ pasteForm.hidden=true; pasteTxt.value=''; setMsg((r.replaced?'Updated ':'Imported ')+(r.trip.tripNum||'trip')+'. It is now the active trip.','ok'); }
+    else setMsg(r.message,'err');
+    renderTrips();
+  }
+  function manualPaste(msg){ pasteForm.hidden=false; setMsg(msg,'err'); pasteTxt.focus(); }
+  document.getElementById('pasteBtn').addEventListener('click',async function(){
+    setMsg('Reading clipboard\u2026');
+    try{
+      if(navigator.clipboard&&navigator.clipboard.read){
+        var cis=await navigator.clipboard.read(), txt='';
+        for(var i=0;i<cis.length;i++){
+          var types=cis[i].types;
+          if(types.indexOf('application/pdf')>=0){
+            var blob=await cis[i].getType('application/pdf'); return doneImport(await HubTrips.importFile(blob));
+          }
+          if(!txt&&types.indexOf('text/plain')>=0){ txt=await (await cis[i].getType('text/plain')).text(); }
+        }
+        if(txt) return doneImport(HubTrips.importText(txt));
+        return manualPaste('Nothing usable on the clipboard (no PDF or text). Paste the text below instead.');
+      }
+      if(navigator.clipboard&&navigator.clipboard.readText){
+        var t=await navigator.clipboard.readText(); if(t) return doneImport(HubTrips.importText(t));
+      }
+      manualPaste('This browser cannot read the clipboard. Paste the text below.');
+    }catch(e){ manualPaste('Clipboard blocked. Paste the text below.'); }
+  });
+  pasteTxt.addEventListener('paste',function(e){
+    var cd=e.clipboardData, f=cd&&cd.files&&cd.files[0];
+    if(f&&/pdf/i.test(f.type||f.name)){ e.preventDefault(); setMsg('Reading trip sheet\u2026'); HubTrips.importFile(f).then(doneImport); }
+  });
+  pasteForm.addEventListener('submit',function(e){ e.preventDefault(); if(!pasteTxt.value.trim()){ setMsg('Nothing to import.','err'); return; } doneImport(HubTrips.importText(pasteTxt.value)); });
+  document.getElementById('pasteCancel').addEventListener('click',function(){ pasteForm.hidden=true; });
   var form=document.getElementById('blankForm'), dateIn=document.getElementById('blankDate');
   function todayIso(){ var n=new Date(),p=function(x){return (x<10?'0':'')+x;}; return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate()); }
   document.getElementById('blankBtn').addEventListener('click',function(){ dateIn.value=dateIn.value||todayIso(); form.hidden=!form.hidden; });
