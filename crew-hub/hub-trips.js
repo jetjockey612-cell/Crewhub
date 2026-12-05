@@ -85,7 +85,18 @@
       line.split(/\t| {2,}/).forEach(function(x){
         x = x.trim(); if(!x) return;
         var parts = [x], m;
-        if((m = x.match(/^(LEG\s+\d+)\s*\u2022\s*(.*)$/i))){ parts = [m[1], '\u2022']; if(m[2]) parts.push(m[2]); }
+        if((m = x.match(/^(LEG\s+\d+)\s*\u2022\s*(.*)$/i))){
+          parts = [m[1], '\u2022'];
+          var rest = m[2] || '', dm = rest.match(/^([A-Za-z]{3},\s*[A-Za-z]{3}\s+\d{1,2},\s*\d{4})\s*(.*)$/);
+          if(dm){ parts.push(dm[1]); var px = dm[2].match(/(\d{1,3})\s+PAX\s*$/i); if(px) parts.push(px[1] + ' PAX'); }
+          else if(rest) parts.push(rest);
+        }
+        else if((m = x.match(/^(Trip|Dates?|Aircraft):\s+(.+)$/))){
+          parts = [m[1] + ':'];
+          var am = m[1] === 'Aircraft' && m[2].match(/^(\S+)\s+\((.+)\)$/);
+          if(am){ parts.push(am[1], '(' + am[2] + ')'); } else parts.push(m[2]);
+        }
+        else if(x === 'CREW PIC') parts = ['CREW', 'PIC'];
         else if(/^\d{1,2}:\d{2}[LZ](\s+\d{1,2}:\d{2}[LZ])+$/.test(x)) parts = x.split(/\s+/);
         else if(prev === 'Aircraft:' && (m = x.match(/^(\S+)\s+(\(.+\))$/))) parts = [m[1], m[2]];
         parts.forEach(function(p){ items.push(p); prev = p; });
@@ -151,7 +162,7 @@
         if(/^\d{1,2}:\d{2}L$/.test(s)) tm.push(s);
         else if(/^\d{1,2}:\d{2}Z$/.test(s)) z.push(s);
         else if(/^[A-Z0-9]{4}$/.test(s) && icao.length < 2 && /^[A-Z]/.test(s)) icao.push(s);
-        else if(/^(\d+)\s+NM$/.test(s) && nm === null) nm = +s.match(/^(\d+)/)[1];
+        else if(/^[\d,]+\s+NM$/.test(s) && nm === null) nm = +s.match(/^([\d,]+)/)[1].replace(/,/g,'');
         else if(s === 'ETE' && ete === null && /^\d{1,2}:\d{2}$/.test(c[q+1] || '')) ete = c[q+1];
         if(s === 'DEPARTURE FBO' || s === 'ARRIVAL FBO') break;
       }
@@ -201,6 +212,7 @@
           if(!fboEmail && EMAIL_RE.test(c[q])) fboEmail = c[q];
         }
         if(pasted){ fbo = nmsF[1] || null; fboEmail = emF.length > 1 ? emF[1] : null; }
+        else { fboEmail = emF[0] || null; }
       }
       if(pic === null){
         for(q=0;q<c.length;q++){
