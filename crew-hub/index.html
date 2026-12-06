@@ -241,7 +241,7 @@
   </div>
 
   <footer>
-    <span id="ver">Hub 1.8.8</span>
+    <span id="ver">Hub 1.8.9</span>
     <button type="button" id="refresh">Update this copy</button>
   </footer>
 </div>
@@ -250,7 +250,7 @@
 <script src="hub-trips.js"></script>
 <script>
 (function(){
-  var VERSION='1.8.8';
+  var VERSION='1.8.9';
   var st=document.getElementById('status'), tx=document.getElementById('statusText');
   var ready=false;
 
@@ -392,6 +392,20 @@
       renderTrips();
     });
   });
+  // Link import: the "Crew Hub" Shortcut opens index.html#t=<base64 of the trip sheet text>. Nothing is pasted.
+  function linkImport(){
+    var h=location.hash||''; if(h.indexOf('#t=')!==0) return;
+    var b=h.slice(3);
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+    try{
+      b=decodeURIComponent(b).replace(/ /g,'+').replace(/-/g,'+').replace(/_/g,'/').replace(/\s/g,'');
+      var bin=atob(b), bytes=new Uint8Array(bin.length), i; for(i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+      var txt=new TextDecoder('utf-8').decode(bytes);
+      setMsg('Reading trip sheet\u2026');
+      doneImport(HubTrips.importText(txt));
+    }catch(e){ setMsg('Could not read the trip sheet from that link.','err'); }
+  }
+  linkImport(); window.addEventListener('hashchange',linkImport);
   window.addEventListener('hubtrips',renderTrips);
   renderTrips();
 
