@@ -190,7 +190,7 @@
 </style>
 </head>
 <body>
-<nav class="hubbar"><a href="index.html" aria-label="Back to Crew Hub">&#8249; Home</a><span class="hubname">FBO &amp; Fuel Release</span><span class="hubver">hub 1.8.9</span></nav>
+<nav class="hubbar"><a href="index.html" aria-label="Back to Crew Hub">&#8249; Home</a><span class="hubname">FBO &amp; Fuel Release</span><span class="hubver">hub 1.8.10</span></nav>
 <div class="wrap">
 
   <header class="top">
@@ -377,7 +377,7 @@ function addArrival(prefill){
     <div class="fuel-panel" data-panel="request">
       <div class="panel-label">Fuel request (to FBO)</div>
       <div class="field" style="margin-bottom:0;">
-        <label>Gallons requested <span style="opacity:0.6;">(leave blank to ask them to advise / top off)</span></label>
+        <label>Gallons requested <span style="opacity:0.6;">(leave blank to ask what amount waives facility fees)</span></label>
         <input class="a-fuel-gallons" placeholder="e.g. 800 gal">
       </div>
     </div>
@@ -411,7 +411,7 @@ function addArrival(prefill){
       </div>
       <div class="open-amount-row">
         <input type="checkbox" class="a-fr-open" onchange="toggleOpenAmount(this)">
-        <span>Leave the amount open — let the FBO/vendor advise</span>
+        <span>Leave the amount open — ask what amount waives facility fees</span>
       </div>
       <div class="field a-fr-gallons-field" style="margin-bottom:0;">
         <label>Gallons requested</label>
@@ -642,6 +642,7 @@ function generate(){
 
   const cards = [];
   const releases = [];
+  const fboVisits = [];
 
   document.querySelectorAll('.arrival').forEach((arr, idx) => {
     const icao = arr.querySelector('.a-icao').value.trim().toUpperCase();
@@ -660,36 +661,9 @@ function generate(){
     const fuelGallons = arr.querySelector('.a-fuel-gallons').value.trim();
     const fuelRelease = arr.querySelector('.chk-fuel-release').checked;
 
-    // ---- FBO email (only if the leg's checkbox is checked) ----
+    // ---- FBO email: collected here, then one email per FBO (a return to the same FBO goes in the same email) ----
     if(sendFboEmail){
-      let l = [];
-      l.push('Good day,');
-      l.push('');
-      l.push(`We'll be arriving at ${icao}${fboName ? ' / ' + fboName : ''} on ${day || '[date]'} at ${time || '[time]'} local, aboard ${tail}, with ${pax} passenger${pax==='1'?'':'s'} on board.`);
-      l.push('');
-      if(nextDep && nextDepDay){
-        l.push(`We'll be remaining overnight and departing on ${nextDepDay} at ${nextDep} local with ${nextDepPax} passenger${nextDepPax==='1'?'':'s'}.`);
-        l.push('');
-      } else if(nextDep){
-        l.push(`We're departing at ${nextDep} local with ${nextDepPax} passenger${nextDepPax==='1'?'':'s'}.`);
-        l.push('');
-      }
-      if(fuelRequested){
-        l.push(fuelGallons
-          ? `Could you please arrange ${fuelGallons} of fuel for our arrival?`
-          : `Could you please arrange fuel for our arrival? Please advise on quantity availability.`);
-        l.push('');
-      }
-      l.push('Please let us know if you need anything further to prepare for our arrival.');
-
-      cards.push({
-        type: 'fbo',
-        title: `LEG ${idx+1} · ${icao} — FBO arrival email`,
-        sub: fboName ? fboName : 'FBO name not entered',
-        to: fboEmail,
-        subject: `Arrival Coordination – ${icao} – ${tail}`,
-        body: l.join('\n')
-      });
+      fboVisits.push({ idx, icao, day, time, fboName, fboEmail, pax, nextDep, nextDepDay, nextDepPax, fuelRequested, fuelGallons });
     }
 
     // ---- Fuel release: collected here, then combined per vendor after the loop ----
@@ -706,6 +680,60 @@ function generate(){
     }
   });
 
+  // ---- One arrival email per FBO. Several visits to the same FBO share one email. ----
+  const paxPhrase = p => p === '0' ? 'no passengers' : (p === '1' ? '1 passenger' : `${p} passengers`);
+  const askFees = 'Could you please advise the amount of fuel required to waive any facility fees?';
+  const fboGroups = [];
+  fboVisits.forEach(v => {
+    const key = v.icao + '|' + (v.fboEmail || v.fboName).toLowerCase();
+    let g = fboGroups.find(x => x.key === key);
+    if(!g){ g = { key, icao: v.icao, fboName: v.fboName, fboEmail: v.fboEmail, visits: [] }; fboGroups.push(g); }
+    if(!g.fboName) g.fboName = v.fboName;
+    if(!g.fboEmail) g.fboEmail = v.fboEmail;
+    g.visits.push(v);
+  });
+  const picName = valueOf('pic');
+  const sign = () => ['', 'Thank you,', picName ? picName : 'Cook Flight Operations'].concat(picName ? ['Cook Flight Operations'] : []);
+  const departLine = (v, lead) => {
+    if(v.nextDep && v.nextDepDay) return `${lead} remaining overnight and departing on ${v.nextDepDay} at ${v.nextDep} local with ${paxPhrase(v.nextDepPax || v.pax)}.`;
+    if(v.nextDep) return `${lead} departing at ${v.nextDep} local with ${paxPhrase(v.nextDepPax || v.pax)}.`;
+    return '';
+  };
+  fboGroups.forEach(g => {
+    const l = ['Good day,', ''];
+    const who = `${g.icao}${g.fboName ? ' / ' + g.fboName : ''}`;
+    if(g.visits.length === 1){
+      const v = g.visits[0];
+      l.push(`We'll be arriving at ${who} on ${v.day || '[date]'} at ${v.time || '[time]'} local, aboard ${tail}, with ${paxPhrase(v.pax)}.`, '');
+      const d = departLine(v, "We'll be"); if(d) l.push(d, '');
+      if(v.fuelRequested){ l.push(v.fuelGallons ? `Could you please arrange ${v.fuelGallons} of fuel for our arrival?` : `We'll need fuel on arrival. ${askFees}`, ''); }
+      l.push('Please let us know if you need anything further to prepare for our arrival.');
+    } else {
+      l.push(`We'll be using ${who} ${g.visits.length === 2 ? 'twice' : g.visits.length + ' times'} on this trip, aboard ${tail}:`, '');
+      g.visits.forEach((v, i) => {
+        l.push(`${i+1}) ${i === 0 ? 'Arriving' : 'Returning'} ${v.day || '[date]'} at ${v.time || '[time]'} local with ${paxPhrase(v.pax)}.`);
+        const d = departLine(v, 'We will be'); if(d) l.push('   ' + d.replace('We will be remaining', 'Remaining').replace('We will be departing', 'Departing'));
+        l.push('');
+      });
+      const fv = g.visits.map((v, i) => ({ n: i+1, v })).filter(x => x.v.fuelRequested);
+      if(fv.length){
+        if(fv.every(x => !x.v.fuelGallons)) l.push(`We'll need fuel on arrival. ${askFees}`, '');
+        else { fv.forEach(x => l.push(`Visit ${x.n}: ` + (x.v.fuelGallons ? `please arrange ${x.v.fuelGallons} of fuel.` : `please advise the amount of fuel required to waive any facility fees.`))); l.push(''); }
+      }
+      l.push('Please let us know if you need anything further to prepare for our arrivals.');
+    }
+    l.push(...sign());
+    const nums = g.visits.map(v => v.idx + 1);
+    cards.push({
+      type: 'fbo',
+      title: `${nums.length > 1 ? 'LEGS ' + nums.join(' & ') : 'LEG ' + nums[0]} · ${g.icao} — FBO arrival email${nums.length > 1 ? ' (one email, ' + nums.length + ' visits)' : ''}`,
+      sub: g.fboName ? g.fboName : 'FBO name not entered',
+      to: g.fboEmail,
+      subject: `Arrival Coordination – ${g.icao} – ${tail}`,
+      body: l.join('\n')
+    });
+  });
+
   // ---- One fuel release email per vendor; several stops with the same vendor go in a single email ----
   const groups = [];
   releases.forEach(r => {
@@ -714,7 +742,7 @@ function generate(){
     if(!g){ g = { key, vendor: r.vendor, vendorEmail: r.vendorEmail, stops: [] }; groups.push(g); }
     g.stops.push(r);
   });
-  const fuelLine = r => r.open ? 'Amount open — please advise based on availability' : (r.gallons || '[gallons]');
+  const fuelLine = r => r.open ? 'Amount open — please advise the amount required to waive any facility fees' : (r.gallons || '[gallons]');
   groups.forEach(g => {
     let fl = ['Hello,', ''];
     if(g.stops.length === 1){
