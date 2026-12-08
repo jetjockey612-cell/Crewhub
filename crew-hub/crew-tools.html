@@ -1689,7 +1689,7 @@ function suggestTopoffLeg(){
 
 // ---------- Top-off presets (via uplift gal/lbs, not manual T/O) ----------
 const TOPOFF = {
-  wings: { label: 'Top Wings', targetLbs: 9270, tails: ['N604GW', 'N500M'] },
+  wings: { label: 'Top Wings', targetLbs: 9720, tails: ['N604GW', 'N500M'] },
   outboards: { label: 'Top Outboards', targetLbs: 2546, tails: ['N999ZG'] },
 };
 let pendingTopoff = null; // { targetLbs, label }
@@ -1699,7 +1699,7 @@ function updateTopoffButtons(){
   if(!row) return;
   const parts = [];
   if(TOPOFF.wings.tails.some(t => visibleTails.has(t))){
-    parts.push('<button type="button" class="topoff-btn" data-topoff="wings">Top Wings · 9270</button>');
+    parts.push('<button type="button" class="topoff-btn" data-topoff="wings">Top Wings · 9720</button>');
   }
   if(TOPOFF.outboards.tails.some(t => visibleTails.has(t))){
     parts.push('<button type="button" class="topoff-btn" data-topoff="outboards">Top Outboards · 2546</button>');
