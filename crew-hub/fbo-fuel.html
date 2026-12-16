@@ -190,7 +190,7 @@
 </style>
 </head>
 <body>
-<nav class="hubbar"><a href="index.html" aria-label="Back to Crew Hub">&#8249; Home</a><span class="hubname">FBO &amp; Fuel Release</span><span class="hubver">hub 1.8.13</span></nav>
+<nav class="hubbar"><a href="index.html" aria-label="Back to Crew Hub">&#8249; Home</a><span class="hubname">FBO &amp; Fuel Release</span><span class="hubver">hub 1.8.14</span></nav>
 <div class="wrap">
 
   <header class="top">
@@ -222,7 +222,7 @@
         <input id="pax" placeholder="TBD" value="TBD">
       </div>
       <div class="field">
-        <label for="pic">PIC (signs the emails)</label>
+        <label for="pic">PIC</label>
         <select id="pic" onchange="toggleOther('pic')">
           <option value="Nathan Harbstreit">Nathan Harbstreit</option>
           <option value="Tim Gehres">Tim Gehres</option>
@@ -681,7 +681,9 @@ function generate(){
   });
 
   // ---- One arrival email per FBO. Several visits to the same FBO share one email. ----
-  const paxPhrase = p => (!p || /^TBD$/i.test(p)) ? 'passengers (count TBD)' : (p === '0' ? 'no passengers' : (p === '1' ? '1 passenger' : `${p} passengers`));
+  const paxKnown = p => !!p && !/^TBD$/i.test(p) && !/varies/i.test(p);
+  const paxPhrase = p => p === '0' ? 'no passengers' : (p === '1' ? '1 passenger' : `${p} passengers`);
+  const withPax = p => paxKnown(p) ? ` with ${paxPhrase(p)}` : '';
   const askFees = 'Could you please advise the amount of fuel required to waive any facility fees?';
   const fboGroups = [];
   fboVisits.forEach(v => {
@@ -694,8 +696,8 @@ function generate(){
   });
   const sign = () => ['', 'Thank you,', 'Cook Flight Operations'];
   const departLine = (v, lead) => {
-    if(v.nextDep && v.nextDepDay) return `${lead} remaining overnight and departing on ${v.nextDepDay} at ${v.nextDep} local with ${paxPhrase(v.nextDepPax || v.pax)}.`;
-    if(v.nextDep) return `${lead} departing at ${v.nextDep} local with ${paxPhrase(v.nextDepPax || v.pax)}.`;
+    if(v.nextDep && v.nextDepDay) return `${lead} remaining overnight and departing on ${v.nextDepDay} at ${v.nextDep} local${withPax(v.nextDepPax || v.pax)}.`;
+    if(v.nextDep) return `${lead} departing at ${v.nextDep} local${withPax(v.nextDepPax || v.pax)}.`;
     return '';
   };
   fboGroups.forEach(g => {
@@ -703,14 +705,15 @@ function generate(){
     const who = `${g.icao}${g.fboName ? ' / ' + g.fboName : ''}`;
     if(g.visits.length === 1){
       const v = g.visits[0];
-      l.push(`We'll be arriving at ${who} on ${v.day || '[date]'} at ${v.time || '[time]'} local, aboard ${tail}, with ${paxPhrase(v.pax)}.`, '');
+      l.push(`We'll be arriving at ${who} on ${v.day || '[date]'} at ${v.time || '[time]'} local, aboard ${tail}${paxKnown(v.pax) ? ', with ' + paxPhrase(v.pax) : ''}.`, '');
       const d = departLine(v, "We'll be"); if(d) l.push(d, '');
       if(v.fuelRequested){ l.push(v.fuelGallons ? `Could you please arrange ${v.fuelGallons} of fuel for our arrival?` : `We'll need fuel on arrival. ${askFees}`, ''); }
+      if(!paxKnown(v.pax) || (v.nextDep && !paxKnown(v.nextDepPax || v.pax))) l.push("Our passenger count is still TBD; we'll confirm as soon as it's final.", '');
       l.push('Please let us know if you need anything further to prepare for our arrival.');
     } else {
       l.push(`We'll be using ${who} ${g.visits.length === 2 ? 'twice' : g.visits.length + ' times'} on this trip, aboard ${tail}:`, '');
       g.visits.forEach((v, i) => {
-        l.push(`${i+1}) ${i === 0 ? 'Arriving' : 'Returning'} ${v.day || '[date]'} at ${v.time || '[time]'} local with ${paxPhrase(v.pax)}.`);
+        l.push(`${i+1}) ${i === 0 ? 'Arriving' : 'Returning'} ${v.day || '[date]'} at ${v.time || '[time]'} local${withPax(v.pax)}.`);
         const d = departLine(v, 'We will be'); if(d) l.push('   ' + d.replace('We will be remaining', 'Remaining').replace('We will be departing', 'Departing'));
         l.push('');
       });
@@ -719,6 +722,7 @@ function generate(){
         if(fv.every(x => !x.v.fuelGallons)) l.push(`We'll need fuel on arrival. ${askFees}`, '');
         else { fv.forEach(x => l.push(`Visit ${x.n}: ` + (x.v.fuelGallons ? `please arrange ${x.v.fuelGallons} of fuel.` : `please advise the amount of fuel required to waive any facility fees.`))); l.push(''); }
       }
+      if(g.visits.some(v => !paxKnown(v.pax) || (v.nextDep && !paxKnown(v.nextDepPax || v.pax)))) l.push("Our passenger count is still TBD; we'll confirm as soon as it's final.", '');
       l.push('Please let us know if you need anything further to prepare for our arrivals.');
     }
     l.push(...sign());
