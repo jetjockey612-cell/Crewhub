@@ -155,7 +155,13 @@
       var a = starts[k], b = (k+1 < starts.length) ? starts[k+1] : end, c = t.slice(a, Math.max(a+1, b));
       var num = +c[0].match(/(\d+)/)[1];
       var dm = (c[2] || '').match(/^[A-Za-z]{3},\s*([A-Za-z]{3})\s+(\d{1,2}),\s*(\d{4})$/);
-      var pax = null; for(var q=0;q<Math.min(c.length,8);q++){ var pm = c[q].match(/^(\d{1,3})\s+PAX$/i); if(pm) pax = +pm[1]; }
+      var pax = null, repo = false;
+      for(var q=0;q<Math.min(c.length,8);q++){ var pm = c[q].match(/^(\d{1,3})\s+PAX$/i); if(pm) pax = +pm[1]; }
+      for(q=0;q<c.length;q++){
+        var pl = c[q].match(/^PASSENGERS\s*\u2022\s*(\d{1,3})$/i); if(pl && pax === null) pax = +pl[1];
+        if(/REPOSITION|NO PASSENGERS/i.test(c[q])) repo = true;
+      }
+      if(pax === null && repo) pax = 0; // only a reposition leg is known to carry nobody; otherwise the count is simply not on the sheet yet
       var tm = [], icao = [], names = [], z = [], nm = null, ete = null;
       for(q=3;q<c.length;q++){
         var s = c[q];
@@ -238,7 +244,7 @@
     var body = [];
     legs.forEach(function(l){
       body.push('LEG ' + l.num, l.orig.code + ' (' + l.orig.name + ')', l.dest.code + ' (' + l.dest.name + ')');
-      body.push(String(l.pax === null ? 0 : l.pax)); // reposition legs print NO PASSENGERS instead of a count
+      body.push(l.pax === null ? 'TBD' : String(l.pax)); // reposition legs are 0; a leg with no count on the sheet stays TBD
       body.push(l.dep, l.arr, l.depZ, l.arrZ);
       if(l.nm !== null) body.push(String(l.nm));
       if(l.ete) body.push(l.ete);

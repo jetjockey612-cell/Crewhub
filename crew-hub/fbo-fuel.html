@@ -190,7 +190,7 @@
 </style>
 </head>
 <body>
-<nav class="hubbar"><a href="index.html" aria-label="Back to Crew Hub">&#8249; Home</a><span class="hubname">FBO &amp; Fuel Release</span><span class="hubver">hub 1.8.12</span></nav>
+<nav class="hubbar"><a href="index.html" aria-label="Back to Crew Hub">&#8249; Home</a><span class="hubname">FBO &amp; Fuel Release</span><span class="hubver">hub 1.8.13</span></nav>
 <div class="wrap">
 
   <header class="top">
@@ -468,7 +468,7 @@ function applyParsedLegs(legs){
     const nextDep = nextLeg ? nextLeg.time : '';
     const arrDay = leg.arrDayText || leg.dayText;
     const nextDepDay = (nextLeg && nextLeg.dayText && nextLeg.dayText !== arrDay) ? nextLeg.dayText : '';
-    const nextDepPax = (nextLeg && nextLeg.pax !== null && nextLeg.pax !== undefined && nextLeg.pax !== leg.pax) ? String(nextLeg.pax) : '';
+    const nextDepPax = !nextLeg ? '' : ((nextLeg.pax === null || nextLeg.pax === undefined) ? ((leg.pax === null || leg.pax === undefined) ? '' : 'TBD') : (nextLeg.pax !== leg.pax ? String(nextLeg.pax) : ''));
     addArrival({
       icao: leg.dest,
       day: arrDay,
@@ -513,7 +513,7 @@ function parsePdfTripSheet(items){
         if(am){ if(!orig) orig = am[1]; else if(!dest) dest = am[1]; continue; }
       }
       if(orig && dest){
-        if(paxVal === null){ const pm = s.match(/^(\d{1,2})\b/); if(pm){ paxVal = parseInt(pm[1],10); continue; } }
+        if(paxVal === null && dateMatches.length === 0){ const pm = s.match(/^(\d{1,2})\b/); if(pm){ paxVal = parseInt(pm[1],10); continue; } }
         if(dateMatches.length < 4){ const dm = s.match(dateTimeRe); if(dm){ dateMatches.push(dm); continue; } }
         // Arrival-airport services block: "<DEST> ARRIVAL SERVICES ..." marks the start of the
         // FBO contact details for the airport we're landing at on this leg.
@@ -634,7 +634,7 @@ function fillDefaultPax(inputEl){
   const v = inputEl.value.trim();
   if(v) return v;
   const dflt = document.getElementById('pax').value.trim();
-  return dflt || 'TBD';
+  return (!dflt || /varies/i.test(dflt)) ? 'TBD' : dflt; // a "varies by leg" summary is not a count
 }
 
 function generate(){
@@ -681,7 +681,7 @@ function generate(){
   });
 
   // ---- One arrival email per FBO. Several visits to the same FBO share one email. ----
-  const paxPhrase = p => p === '0' ? 'no passengers' : (p === '1' ? '1 passenger' : `${p} passengers`);
+  const paxPhrase = p => (!p || /^TBD$/i.test(p)) ? 'passengers (count TBD)' : (p === '0' ? 'no passengers' : (p === '1' ? '1 passenger' : `${p} passengers`));
   const askFees = 'Could you please advise the amount of fuel required to waive any facility fees?';
   const fboGroups = [];
   fboVisits.forEach(v => {
