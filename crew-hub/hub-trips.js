@@ -161,6 +161,7 @@
         var pl = c[q].match(/^PASSENGERS\s*\u2022\s*(\d{1,3})$/i); if(pl && pax === null) pax = +pl[1];
         if(/REPOSITION|NO PASSENGERS/i.test(c[q])) repo = true;
       }
+      if(pax === 0 && !repo) pax = null; // a 0 on a leg not marked REPOSITION just means nobody is assigned yet
       if(pax === null && repo) pax = 0; // only a reposition leg is known to carry nobody; otherwise the count is simply not on the sheet yet
       var tm = [], icao = [], names = [], z = [], nm = null, ete = null;
       for(q=3;q<c.length;q++){
